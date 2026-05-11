@@ -1,0 +1,62 @@
+[
+  {
+    "code": "DIRECT_PRODUCTION_CERT",
+    "name": "직접생산확인증명서",
+    "category": "장기인증",
+    "is_long_term_certification": true,
+    "default_validity_days": null,
+    "renewal_start_days_before_expiry": 60,
+    "required_fields": ["company_name", "business_number", "issue_date", "expiry_date"],
+    "keywords": ["직접생산확인증명서", "직접생산", "중소기업유통센터"]
+  },
+  {
+    "code": "SME_CONFIRMATION",
+    "name": "중소기업확인서",
+    "category": "장기인증",
+    "is_long_term_certification": true,
+    "default_validity_days": null,
+    "renewal_start_days_before_expiry": 45,
+    "required_fields": ["company_name", "business_number", "issue_date", "expiry_date"],
+    "keywords": ["중소기업확인서", "중소기업", "유효기간"]
+  },
+  {
+    "code": "BUSINESS_REGISTRATION_CERT",
+    "name": "사업자등록증명",
+    "category": "단기증명",
+    "is_long_term_certification": false,
+    "default_validity_days": 90,
+    "renewal_start_days_before_expiry": null,
+    "required_fields": ["company_name", "business_number", "issue_date"],
+    "keywords": ["사업자등록증명", "사업자등록", "홈택스"]
+  },
+  {
+    "code": "TAX_PAYMENT_CERT",
+    "name": "납세증명서",
+    "category": "단기증명",
+    "is_long_term_certification": false,
+    "default_validity_days": null,
+    "renewal_start_days_before_expiry": null,
+    "required_fields": ["company_name", "business_number", "issue_date", "expiry_date"],
+    "keywords": ["납세증명서", "유효기간", "국세"]
+  },
+  {
+    "code": "LOCAL_TAX_PAYMENT_CERT",
+    "name": "지방세완납증명서",
+    "category": "단기증명",
+    "is_long_term_certification": false,
+    "default_validity_days": null,
+    "renewal_start_days_before_expiry": null,
+    "required_fields": ["company_name", "business_number", "issue_date", "expiry_date"],
+    "keywords": ["지방세", "완납", "유효기간"]
+  },
+  {
+    "code": "FOUR_MAJOR_INSURANCE_CERT",
+    "name": "4대보험 완납증명서",
+    "category": "단기증명",
+    "is_long_term_certification": false,
+    "default_validity_days": null,
+    "renewal_start_days_before_expiry": null,
+    "required_fields": ["company_name", "business_number", "issue_date", "expiry_date"],
+    "keywords": ["4대보험", "완납증명서", "국민건강보험"]
+  }
+]
