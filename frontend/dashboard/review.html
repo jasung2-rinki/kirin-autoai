@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>확인필요 — cert-expiry-system</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header><h1>cert-expiry-system / 1차 MVP</h1></header>
+  <div id="error-banner"></div>
+  <nav>
+    <a href="/">대시보드</a>
+    <a href="/upload.html">업로드</a>
+    <a href="/review.html" class="active">확인필요</a>
+    <a href="/registry.html">관리대장</a>
+    <a href="/expiry.html">만료예정</a>
+    <a href="/renewal.html">갱신업무</a>
+  </nav>
+  <main>
+    <div class="card">
+      <h2>확인필요 큐</h2>
+      <div id="list"></div>
+    </div>
+    <div class="card" id="detail-card" style="display:none;">
+      <h2>검토</h2>
+      <div id="detail"></div>
+    </div>
+  </main>
+  <script type="module">
+    import { api, safeCall, fmt } from "/static/api.js";
+
+    async function load() {
+      safeCall(async () => {
+        const items = await api.listReviewQueue({ review_status: "pending", limit: 200 });
+        const rows = items.map((r) => `
+          <tr>
+            <td>${r.id}</td>
+            <td>${r.document_file_id}</td>
+            <td><span class="status ${r.review_status}">${r.review_status}</span></td>
+            <td>${escapeHtml(r.review_reason || "—")}</td>
+            <td>${fmt.datetime(r.created_at)}</td>
+            <td><button class="secondary" data-id="${r.id}">검토</button></td>
+          </tr>`).join("");
+        document.getElementById("list").innerHTML = items.length
+          ? `<table><thead><tr><th>ID</th><th>파일</th><th>상태</th><th>사유</th><th>생성</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
+          : `<div class="muted">대기 중 검토 항목이 없습니다.</div>`;
+        document.querySelectorAll("[data-id]").forEach((b) =>
+          b.addEventListener("click", () => openDetail(b.dataset.id))
+        );
+      });
+    }
+
+    async function openDetail(id) {
+      safeCall(async () => {
+        const r = await api.getReviewItem(id);
+        document.getElementById("detail-card").style.display = "block";
+        document.getElementById("detail").innerHTML = `
+          <div class="kv">
+            <dt>review_id</dt><dd>${r.id}</dd>
+            <dt>document_file_id</dt><dd>${r.document_file_id}</dd>
+            <dt>파일명</dt><dd>${escapeHtml(r.original_filename || "—")}</dd>
+            <dt>사유</dt><dd>${escapeHtml(r.review_reason || "—")}</dd>
+          </div>
+          <h3>AI 추출 (extracted_json)</h3>
+          <textarea id="payload" rows="14" style="width:100%; font-family: monospace; font-size: 12px;">${escapeHtml(JSON.stringify(r.extracted_json, null, 2))}</textarea>
+          <p class="muted">필드를 직접 수정해도 됩니다. 비워두면 원본 그대로 확정됩니다.</p>
+          <div style="margin-top:10px;">
+            <label>company_id (선택): <input id="companyId" type="number" /></label>
+            <label>confirmed_by: <input id="confirmedBy" type="text" placeholder="admin" /></label>
+          </div>
+          <div style="margin-top:12px; display:flex; gap:8px;">
+            <button data-confirm="${r.id}">확정</button>
+            <button class="danger" data-reject="${r.id}">반려</button>
+          </div>
+          <h3 style="margin-top:14px;">OCR 텍스트 (발췌)</h3>
+          <pre>${escapeHtml(r.ocr_text_excerpt || "—")}</pre>
+        `;
+        document.querySelector(`[data-confirm="${r.id}"]`).addEventListener("click", () => doConfirm(r.id));
+        document.querySelector(`[data-reject="${r.id}"]`).addEventListener("click", () => doReject(r.id));
+      });
+    }
+
+    async function doConfirm(id) {
+      const text = document.getElementById("payload").value;
+      const companyIdRaw = document.getElementById("companyId").value;
+      const confirmedBy = document.getElementById("confirmedBy").value || null;
+      let corrected = null;
+      try { corrected = text ? JSON.parse(text) : null; } catch (e) {
+        return alert("JSON 파싱 실패: " + e.message);
+      }
+      safeCall(async () => {
+        const body = {};
+        if (corrected) body.corrected_json = corrected;
+        if (companyIdRaw) body.company_id = parseInt(companyIdRaw, 10);
+        if (confirmedBy) body.confirmed_by = confirmedBy;
+        const r = await api.confirmReview(id, body);
+        alert(`확정 완료 (certification_document_id=${r.certification_document_id})`);
+        document.getElementById("detail-card").style.display = "none";
+        load();
+      });
+    }
+
+    async function doReject(id) {
+      const reason = prompt("반려 사유 (선택):");
+      safeCall(async () => {
+        await api.rejectReview(id, { reason: reason || null });
+        document.getElementById("detail-card").style.display = "none";
+        load();
+      });
+    }
+
+    function escapeHtml(s) {
+      if (s == null) return "";
+      return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    }
+
+    load();
+  </script>
+</body>
+</html>

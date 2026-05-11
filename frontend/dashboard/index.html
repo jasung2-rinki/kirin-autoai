@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>cert-expiry-system</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header><h1>cert-expiry-system / 1차 MVP</h1></header>
+  <div id="error-banner"></div>
+  <nav>
+    <a href="/" class="active">대시보드</a>
+    <a href="/upload.html">업로드</a>
+    <a href="/review.html">확인필요</a>
+    <a href="/registry.html">관리대장</a>
+    <a href="/expiry.html">만료예정</a>
+    <a href="/renewal.html">갱신업무</a>
+  </nav>
+  <main>
+    <div class="card">
+      <h2>요약</h2>
+      <div id="summary" class="muted">로드 중…</div>
+    </div>
+    <div class="card">
+      <h2>최근 업로드</h2>
+      <div id="recent-uploads"></div>
+    </div>
+  </main>
+  <script type="module">
+    import { api, safeCall, fmt } from "/static/api.js";
+
+    safeCall(async () => {
+      const [reviews, upcoming, tasks, uploads] = await Promise.all([
+        api.listReviewQueue({ review_status: "pending", limit: 200 }),
+        api.listUpcoming(90),
+        api.listRenewalTasks({ status: "pending", limit: 200 }),
+        api.listUploads({ limit: 10 }),
+      ]);
+      document.getElementById("summary").innerHTML = `
+        <div class="kv">
+          <dt>확인필요 문서</dt><dd><a href="/review.html">${reviews.length} 건</a></dd>
+          <dt>90일 이내 만료</dt><dd><a href="/expiry.html">${upcoming.length} 건</a></dd>
+          <dt>대기 중 갱신업무</dt><dd><a href="/renewal.html">${tasks.length} 건</a></dd>
+        </div>
+      `;
+      const rows = uploads
+        .map(
+          (u) => `<tr>
+            <td>${u.id}</td>
+            <td>${escapeHtml(u.original_filename)}</td>
+            <td><span class="status ${u.upload_status}">${u.upload_status}</span></td>
+            <td>${fmt.bytes(u.file_size_bytes)}</td>
+            <td>${fmt.datetime(u.created_at)}</td>
+            <td><a href="/upload.html?id=${u.id}">보기</a></td>
+          </tr>`
+        )
+        .join("");
+      document.getElementById("recent-uploads").innerHTML =
+        `<table><thead><tr><th>ID</th><th>파일명</th><th>상태</th><th>크기</th><th>업로드</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+    });
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    }
+  </script>
+</body>
+</html>

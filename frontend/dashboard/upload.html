@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>업로드 — cert-expiry-system</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header><h1>cert-expiry-system / 1차 MVP</h1></header>
+  <div id="error-banner"></div>
+  <nav>
+    <a href="/">대시보드</a>
+    <a href="/upload.html" class="active">업로드</a>
+    <a href="/review.html">확인필요</a>
+    <a href="/registry.html">관리대장</a>
+    <a href="/expiry.html">만료예정</a>
+    <a href="/renewal.html">갱신업무</a>
+  </nav>
+  <main>
+    <div class="card">
+      <h2>새 문서 업로드</h2>
+      <div id="dropzone" class="dropzone">
+        <p>PDF, JPG, PNG 파일을 여기에 드래그하거나 선택하세요. (최대 20MB / 10 페이지)</p>
+        <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png" />
+        <div id="upload-result" class="muted" style="margin-top: 12px;"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>업로드 목록</h2>
+      <div style="margin-bottom: 10px;">
+        <label>필터:
+          <select id="statusFilter">
+            <option value="">전체</option>
+            <option value="uploaded">uploaded</option>
+            <option value="processing">processing</option>
+            <option value="extracted">extracted</option>
+            <option value="needs_review">needs_review</option>
+            <option value="confirmed">confirmed</option>
+            <option value="error">error</option>
+          </select>
+        </label>
+        <button class="secondary" id="refreshBtn">새로고침</button>
+      </div>
+      <div id="upload-list"></div>
+    </div>
+    <div class="card" id="detail-card" style="display:none;">
+      <h2>상세</h2>
+      <div id="detail"></div>
+    </div>
+  </main>
+  <script type="module">
+    import { api, safeCall, fmt } from "/static/api.js";
+
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault(); dropzone.classList.remove("dragover");
+      const f = e.dataTransfer.files[0];
+      if (f) handleUpload(f);
+    });
+    fileInput.addEventListener("change", () => {
+      const f = fileInput.files[0];
+      if (f) handleUpload(f);
+    });
+
+    async function handleUpload(file) {
+      const result = document.getElementById("upload-result");
+      result.textContent = `업로드 중: ${file.name}`;
+      safeCall(async () => {
+        const r = await api.uploadFile(file);
+        result.innerHTML = `업로드 완료 (id=${r.id}, status=${r.upload_status}). 백그라운드 처리가 끝나면 상태가 바뀝니다.`;
+        loadList();
+        startPolling(r.id);
+      }).catch(() => { result.textContent = "업로드 실패."; });
+    }
+
+    function startPolling(id) {
+      let tries = 0;
+      const iv = setInterval(async () => {
+        tries++;
+        try {
+          const s = await api.getUploadStatus(id);
+          if (s.upload_status !== "uploaded" && s.upload_status !== "processing") {
+            clearInterval(iv);
+            loadList();
+            loadDetail(id);
+          }
+        } catch (_) { clearInterval(iv); }
+        if (tries > 40) clearInterval(iv);
+      }, 1500);
+    }
+
+    async function loadList() {
+      const status = document.getElementById("statusFilter").value;
+      safeCall(async () => {
+        const params = status ? { upload_status: status, limit: 100 } : { limit: 100 };
+        const list = await api.listUploads(params);
+        const rows = list.map((u) => `
+          <tr>
+            <td>${u.id}</td>
+            <td>${escapeHtml(u.original_filename)}</td>
+            <td><span class="status ${u.upload_status}">${u.upload_status}</span></td>
+            <td>${fmt.bytes(u.file_size_bytes)}</td>
+            <td>${u.page_count ?? "—"}</td>
+            <td>${fmt.datetime(u.created_at)}</td>
+            <td>
+              <button class="secondary" data-detail="${u.id}">상세</button>
+              ${u.upload_status === "error" || u.upload_status === "needs_review"
+                ? `<button data-retry="${u.id}">재처리</button>` : ""}
+            </td>
+          </tr>`).join("");
+        document.getElementById("upload-list").innerHTML = `
+          <table>
+            <thead><tr><th>ID</th><th>파일명</th><th>상태</th><th>크기</th><th>페이지</th><th>업로드</th><th></th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>`;
+        document.querySelectorAll("[data-detail]").forEach((b) =>
+          b.addEventListener("click", () => loadDetail(b.dataset.detail))
+        );
+        document.querySelectorAll("[data-retry]").forEach((b) =>
+          b.addEventListener("click", async () => {
+            await safeCall(() => api.retryUpload(b.dataset.retry));
+            loadList();
+            startPolling(b.dataset.retry);
+          })
+        );
+      });
+    }
+
+    async function loadDetail(id) {
+      safeCall(async () => {
+        const d = await api.getUpload(id);
+        document.getElementById("detail-card").style.display = "block";
+        document.getElementById("detail").innerHTML = `
+          <div class="kv">
+            <dt>id</dt><dd>${d.id}</dd>
+            <dt>파일명</dt><dd>${escapeHtml(d.original_filename)}</dd>
+            <dt>상태</dt><dd><span class="status ${d.upload_status}">${d.upload_status}</span></dd>
+            <dt>SHA-256</dt><dd><code>${d.file_sha256 ?? "—"}</code></dd>
+            <dt>크기</dt><dd>${fmt.bytes(d.file_size_bytes)} (${d.page_count ?? "—"}p)</dd>
+            <dt>업로드</dt><dd>${fmt.datetime(d.created_at)}</dd>
+            <dt>last_error</dt><dd>${d.last_error ? escapeHtml(d.last_error) : "—"}</dd>
+          </div>
+          <h3 style="margin-top:14px;">extraction_json</h3>
+          <pre>${escapeHtml(JSON.stringify(d.extraction_json, null, 2))}</pre>
+          <h3>OCR 텍스트 (발췌)</h3>
+          <pre>${escapeHtml(d.ocr_text_excerpt || "—")}</pre>
+        `;
+      });
+    }
+
+    document.getElementById("refreshBtn").addEventListener("click", loadList);
+    document.getElementById("statusFilter").addEventListener("change", loadList);
+
+    function escapeHtml(s) {
+      if (s == null) return "";
+      return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    }
+
+    loadList();
+    const initialId = new URLSearchParams(location.search).get("id");
+    if (initialId) loadDetail(initialId);
+  </script>
+</body>
+</html>

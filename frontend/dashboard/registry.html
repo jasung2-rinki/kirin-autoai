@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>관리대장 — cert-expiry-system</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header><h1>cert-expiry-system / 1차 MVP</h1></header>
+  <div id="error-banner"></div>
+  <nav>
+    <a href="/">대시보드</a>
+    <a href="/upload.html">업로드</a>
+    <a href="/review.html">확인필요</a>
+    <a href="/registry.html" class="active">관리대장</a>
+    <a href="/expiry.html">만료예정</a>
+    <a href="/renewal.html">갱신업무</a>
+  </nav>
+  <main>
+    <div class="card">
+      <h2>인증·서류 관리대장</h2>
+      <div style="margin-bottom: 10px;">
+        <label>상태:
+          <select id="statusFilter">
+            <option value="">전체</option>
+            <option value="active">active</option>
+            <option value="expiring_soon">expiring_soon</option>
+            <option value="expired">expired</option>
+            <option value="archived">archived</option>
+          </select>
+        </label>
+        <label>최신본만:
+          <input id="latestFilter" type="checkbox" checked />
+        </label>
+        <button class="secondary" id="refreshBtn">새로고침</button>
+      </div>
+      <div id="list"></div>
+    </div>
+  </main>
+  <script type="module">
+    import { api, safeCall, fmt } from "/static/api.js";
+
+    async function load() {
+      const status = document.getElementById("statusFilter").value;
+      const isLatest = document.getElementById("latestFilter").checked;
+      safeCall(async () => {
+        const params = {};
+        if (status) params.status = status;
+        if (isLatest) params.is_latest = "true";
+        params.limit = 200;
+        const docs = await api.listDocuments(params);
+        const rows = docs.map((d) => `
+          <tr>
+            <td>${d.id}</td>
+            <td>${escapeHtml(d.document_name)}</td>
+            <td>${escapeHtml(d.company_name_extracted || "—")}</td>
+            <td>${escapeHtml(d.product_item || "—")}</td>
+            <td>${fmt.date(d.issue_date)}</td>
+            <td>${fmt.date(d.expiry_date)}</td>
+            <td>${fmt.days(d.days_until_expiry)}</td>
+            <td><span class="status ${d.status}">${d.status}</span></td>
+            <td>${d.is_latest ? "최신" : "옛"}</td>
+            <td><a href="/upload.html?id=${d.document_file_id}">원본</a></td>
+          </tr>`).join("");
+        document.getElementById("list").innerHTML = docs.length
+          ? `<table><thead><tr>
+              <th>ID</th><th>문서</th><th>회사</th><th>품목</th><th>발급</th><th>만료</th>
+              <th>잔여</th><th>상태</th><th></th><th></th>
+            </tr></thead><tbody>${rows}</tbody></table>`
+          : `<div class="muted">조건에 맞는 문서가 없습니다.</div>`;
+      });
+    }
+    document.getElementById("refreshBtn").addEventListener("click", load);
+    document.getElementById("statusFilter").addEventListener("change", load);
+    document.getElementById("latestFilter").addEventListener("change", load);
+    load();
+
+    function escapeHtml(s) {
+      if (s == null) return "";
+      return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    }
+  </script>
+</body>
+</html>

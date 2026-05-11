@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>갱신업무 — cert-expiry-system</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header><h1>cert-expiry-system / 1차 MVP</h1></header>
+  <div id="error-banner"></div>
+  <nav>
+    <a href="/">대시보드</a>
+    <a href="/upload.html">업로드</a>
+    <a href="/review.html">확인필요</a>
+    <a href="/registry.html">관리대장</a>
+    <a href="/expiry.html">만료예정</a>
+    <a href="/renewal.html" class="active">갱신업무</a>
+  </nav>
+  <main>
+    <div class="card">
+      <h2>갱신 업무</h2>
+      <label>상태:
+        <select id="statusFilter">
+          <option value="">전체</option>
+          <option value="pending" selected>pending</option>
+          <option value="preparing">preparing</option>
+          <option value="submitted">submitted</option>
+          <option value="completed">completed</option>
+          <option value="on_hold">on_hold</option>
+        </select>
+      </label>
+      <button class="secondary" id="refreshBtn">새로고침</button>
+      <div id="list" style="margin-top:10px;"></div>
+    </div>
+  </main>
+  <script type="module">
+    import { api, safeCall, fmt } from "/static/api.js";
+
+    async function load() {
+      const status = document.getElementById("statusFilter").value;
+      safeCall(async () => {
+        const params = { limit: 200 };
+        if (status) params.status = status;
+        const tasks = await api.listRenewalTasks(params);
+        const rows = tasks.map((t) => `
+          <tr>
+            <td>${t.id}</td>
+            <td>${escapeHtml(t.title)}</td>
+            <td><span class="status ${t.status}">${t.status}</span></td>
+            <td>${fmt.date(t.start_date)}</td>
+            <td>${fmt.date(t.due_date)}</td>
+            <td>${fmt.datetime(t.completed_at)}</td>
+            <td>${t.completed_by_document_id ?? "—"}</td>
+            <td>
+              ${t.status !== "completed"
+                ? `<button data-complete="${t.id}">완료</button>` : ""}
+            </td>
+          </tr>`).join("");
+        document.getElementById("list").innerHTML = tasks.length
+          ? `<table><thead><tr>
+              <th>ID</th><th>업무명</th><th>상태</th><th>시작</th><th>만료</th>
+              <th>완료</th><th>새 cert</th><th></th>
+            </tr></thead><tbody>${rows}</tbody></table>`
+          : `<div class="muted">해당 상태의 갱신업무가 없습니다.</div>`;
+        document.querySelectorAll("[data-complete]").forEach((b) =>
+          b.addEventListener("click", async () => {
+            if (!confirm("이 갱신업무를 완료로 표시할까요?")) return;
+            await safeCall(() => api.completeRenewalTask(b.dataset.complete, { note: "수동 완료" }));
+            load();
+          })
+        );
+      });
+    }
+
+    document.getElementById("statusFilter").addEventListener("change", load);
+    document.getElementById("refreshBtn").addEventListener("click", load);
+    load();
+
+    function escapeHtml(s) {
+      if (s == null) return "";
+      return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    }
+  </script>
+</body>
+</html>

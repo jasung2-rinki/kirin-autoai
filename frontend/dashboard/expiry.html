@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>만료예정 — cert-expiry-system</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header><h1>cert-expiry-system / 1차 MVP</h1></header>
+  <div id="error-banner"></div>
+  <nav>
+    <a href="/">대시보드</a>
+    <a href="/upload.html">업로드</a>
+    <a href="/review.html">확인필요</a>
+    <a href="/registry.html">관리대장</a>
+    <a href="/expiry.html" class="active">만료예정</a>
+    <a href="/renewal.html">갱신업무</a>
+  </nav>
+  <main>
+    <div class="card">
+      <h2>만료 예정 문서</h2>
+      <label>기간:
+        <select id="windowSel">
+          <option value="14">14일 이내</option>
+          <option value="30">30일 이내</option>
+          <option value="60">60일 이내</option>
+          <option value="90" selected>90일 이내</option>
+          <option value="180">180일 이내</option>
+        </select>
+      </label>
+      <button class="secondary" id="sweepBtn">강제 sweep</button>
+      <div id="sweep-result" class="muted" style="margin-top:6px;"></div>
+      <div id="list" style="margin-top:10px;"></div>
+    </div>
+    <div class="card">
+      <h2>모든 만료 알림 (pending)</h2>
+      <div id="alerts"></div>
+    </div>
+  </main>
+  <script type="module">
+    import { api, safeCall, fmt } from "/static/api.js";
+
+    async function load() {
+      const within = document.getElementById("windowSel").value;
+      safeCall(async () => {
+        const [upcoming, alerts] = await Promise.all([
+          api.listUpcoming(within),
+          api.listAlerts({ status: "pending", limit: 200 }),
+        ]);
+        const rows = upcoming.map((d) => `
+          <tr>
+            <td>${d.id}</td>
+            <td>${escapeHtml(d.document_name)}</td>
+            <td>${escapeHtml(d.company_name_extracted || "—")}</td>
+            <td>${fmt.date(d.expiry_date)}</td>
+            <td>${fmt.days(d.days_until_expiry)}</td>
+            <td><span class="status ${d.status}">${d.status}</span></td>
+          </tr>`).join("");
+        document.getElementById("list").innerHTML = upcoming.length
+          ? `<table><thead><tr><th>ID</th><th>문서</th><th>회사</th><th>만료일</th><th>잔여</th><th>상태</th></tr></thead><tbody>${rows}</tbody></table>`
+          : `<div class="muted">해당 기간에 만료 예정 문서가 없습니다.</div>`;
+
+        const aRows = alerts.map((a) => `
+          <tr>
+            <td>${a.id}</td>
+            <td>cert_doc=${a.certification_document_id}</td>
+            <td>${a.alert_type}</td>
+            <td>${fmt.date(a.alert_date)}</td>
+            <td><span class="status ${a.status}">${a.status}</span></td>
+          </tr>`).join("");
+        document.getElementById("alerts").innerHTML = alerts.length
+          ? `<table><thead><tr><th>ID</th><th>대상</th><th>유형</th><th>알림일</th><th>상태</th></tr></thead><tbody>${aRows}</tbody></table>`
+          : `<div class="muted">pending 알림이 없습니다.</div>`;
+      });
+    }
+
+    document.getElementById("windowSel").addEventListener("change", load);
+    document.getElementById("sweepBtn").addEventListener("click", () => {
+      safeCall(async () => {
+        const r = await api.adminSweep();
+        document.getElementById("sweep-result").textContent =
+          `sweep 완료: expiry alerts_created=${r.expiry.alerts_created}, status_changes=${r.expiry.status_changes}, renewal tasks_created=${r.renewal.tasks_created}`;
+        load();
+      });
+    });
+
+    function escapeHtml(s) {
+      if (s == null) return "";
+      return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    }
+
+    load();
+  </script>
+</body>
+</html>

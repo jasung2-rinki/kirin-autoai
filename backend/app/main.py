@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from app.api.health import router as health_router
 from app.api.routers.expiry import router as expiry_router
@@ -59,6 +61,17 @@ def create_app() -> FastAPI:
     app.include_router(registry_router)
     app.include_router(expiry_router)
     app.include_router(renewal_router)
+
+    # 정적 대시보드 mount. backend/app/main.py 기준 ../../frontend/dashboard.
+    # 디렉토리가 없으면 (백엔드만 배포된 환경) skip — API 만 동작.
+    dashboard_dir = Path(__file__).resolve().parent.parent.parent / "frontend" / "dashboard"
+    if dashboard_dir.exists():
+        static_dir = dashboard_dir / "static"
+        if static_dir.exists():
+            app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
+        # html=True 면 index.html 자동 서빙 + .html 확장자 매핑.
+        app.mount("/", StaticFiles(directory=str(dashboard_dir), html=True), name="dashboard")
+        logger.info("dashboard mounted at / from %s", dashboard_dir)
 
     return app
 
