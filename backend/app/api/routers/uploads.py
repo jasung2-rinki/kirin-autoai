@@ -27,7 +27,11 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models.document_file import ALL_FILE_STATUSES, DocumentFile
+from app.db.models.document_file import (
+    ALL_FILE_STATUSES,
+    DocumentFile,
+    FILE_STATUS_UPLOADED,
+)
 from app.db.session import get_db
 from app.services.extraction_service import reschedule, run_extraction_pipeline
 from app.services.upload_service import UploadValidationError, create_upload
@@ -116,9 +120,10 @@ async def upload_file(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
 
-    # 백그라운드: OCR + LLM.
+    # dedup 경로(needs_review)는 OCR/LLM 스킵. 일반 'uploaded' 만 스케줄.
     # TODO(3차): Celery 전환 시 ``run_extraction_pipeline.delay(df.id)`` 로 교체.
-    background_tasks.add_task(run_extraction_pipeline, df.id)
+    if df.upload_status == FILE_STATUS_UPLOADED:
+        background_tasks.add_task(run_extraction_pipeline, df.id)
 
     return UploadSummary.model_validate(df)
 
