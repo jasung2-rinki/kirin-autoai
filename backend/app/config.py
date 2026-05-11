@@ -50,6 +50,12 @@ class Settings(BaseSettings):
     # Rule engine
     auto_confirm_min_confidence: float = Field(default=0.90, ge=0.0, le=1.0)
 
+    # Upload limits (config 로 조정 가능)
+    max_upload_size_bytes: int = 20 * 1024 * 1024  # 20MB
+    max_page_count: int = 10
+    # 'processing' 상태로 N 분 이상 방치된 row 는 앱 시작 시 error 로 마킹.
+    stale_processing_minutes: int = 10
+
 
 @lru_cache
 def get_settings() -> Settings:
