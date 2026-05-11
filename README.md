@@ -46,26 +46,43 @@ cert-expiry-system/
 
 ## 빠르게 띄우기
 
+### Windows (가장 간편)
+
+프로젝트 루트에 `setup.bat` / `start.bat` 두 스크립트가 있다.
+
+```cmd
+:: 최초 1회: venv 생성 + 의존성 설치 + .env 생성 + DB 마이그레이션 + seed
+setup.bat
+
+:: 평소 사용: 서버 실행 + 기본 브라우저로 대시보드 자동 오픈
+start.bat
+```
+
+- 접속 URL: **http://127.0.0.1:8000/** (start.bat 이 3초 후 자동으로 연다)
+- 서버 종료: start.bat 콘솔창에서 **Ctrl+C**
+- 다시 띄우려면 `start.bat` 만 실행 (setup 은 의존성 변경 시에만 재실행)
+
+`setup.bat` 직후, `LLM_PROVIDER=anthropic` (기본) 으로 동작하려면 `backend\.env` 의
+`ANTHROPIC_API_KEY` 를 채워야 한다. 키 없이 동작만 확인하려면 `.env` 의 `LLM_PROVIDER`
+를 `mock` 으로 바꾼다 (Mock provider 가 keyword heuristic 으로 동작).
+
+### macOS / Linux (또는 수동 실행)
+
 ```bash
 cd backend
 python -m venv .venv
-.venv\Scripts\activate          # PowerShell: .venv\Scripts\Activate.ps1
-                                # macOS/Linux: source .venv/bin/activate
-pip install -e .[dev]
+source .venv/bin/activate                # PowerShell: .venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
 
-# 환경변수
-cp .env.example .env
-# 그 다음 .env 의 ANTHROPIC_API_KEY 또는 OPENAI_API_KEY 를 입력
-# (LLM_PROVIDER=mock 으로 두면 키 없이도 실행 가능)
+cp .env.example .env                     # ANTHROPIC_API_KEY 또는 LLM_PROVIDER=mock 설정
 
-# DB 마이그레이션
 python -m alembic upgrade head
+python -m app.seeds.seed_runner
 
-# 서버 실행 (백엔드 + 대시보드 같은 origin)
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-브라우저로 http://localhost:8000/ 접속 → 5 화면 (대시보드/업로드/확인필요/관리대장/만료예정/갱신업무).
+브라우저로 http://127.0.0.1:8000/ 접속 → 5 화면 (대시보드/업로드/확인필요/관리대장/만료예정/갱신업무).
 
 ## 환경변수 (.env)
 
