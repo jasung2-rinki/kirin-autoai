@@ -35,9 +35,12 @@ logs/
 *.sqlite
 *.sqlite3
 
-# 업로드된 원본 파일 (로컬 storage)
-storage/
-uploads/
+# 업로드된 원본 파일 (로컬 storage). root-relative 로 anchor —
+# backend/app/providers/storage/ (소스 코드) 가 잘못 무시되지 않도록.
+/storage/
+/uploads/
+/backend/storage/
+/backend/uploads/
 
 # OCR/LLM 캐시
 .cache/
