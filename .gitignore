@@ -1,0 +1,48 @@
+# 의존성
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+env/
+
+# 빌드 산출물
+dist/
+build/
+*.egg-info/
+
+# 환경변수
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 로그
+*.log
+logs/
+
+# DB (로컬 SQLite)
+*.db
+*.sqlite
+*.sqlite3
+
+# 업로드된 원본 파일 (로컬 storage)
+storage/
+uploads/
+
+# OCR/LLM 캐시
+.cache/
+
+# 테스트 산출물
+coverage/
+.pytest_cache/
+.nyc_output/
