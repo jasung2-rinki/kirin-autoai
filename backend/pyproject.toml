@@ -1,0 +1,49 @@
+[project]
+name = "cert-expiry-system"
+version = "0.1.0"
+description = "중소기업 인증서·서류 만료 자동관리 시스템 (1차 MVP)"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.4",
+  "sqlalchemy>=2.0",
+  "alembic>=1.13",
+  "python-multipart>=0.0.9",
+  # OCR / PDF
+  "pdfplumber>=0.11",
+  "pypdf>=4.3",
+  "pytesseract>=0.3.10",
+  "pdf2image>=1.17",
+  "Pillow>=10.4",
+  # LLM providers
+  "anthropic>=0.40",
+  "openai>=1.50",
+  # Postgres driver (운영 전환용; SQLite는 표준 라이브러리)
+  "psycopg[binary]>=3.2",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "httpx>=0.27",
+  "ruff>=0.6",
+]
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.pytest.ini_options]
+testpaths = ["../tests"]
+pythonpath = ["."]
