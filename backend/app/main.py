@@ -6,6 +6,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.health import router as health_router
+from app.api.routers.expiry import router as expiry_router
+from app.api.routers.registry import router as registry_router
+from app.api.routers.renewal import router as renewal_router
+from app.api.routers.review import router as review_router
 from app.api.routers.uploads import router as uploads_router
 from app.config import get_settings
 from app.db.session import SessionLocal
@@ -51,8 +55,10 @@ def create_app() -> FastAPI:
 
     app.include_router(health_router)
     app.include_router(uploads_router)
-
-    # NOTE: 검토/관리대장/만료/갱신 라우터는 commit 4b, 4c 에서 추가된다.
+    app.include_router(review_router)
+    app.include_router(registry_router)
+    app.include_router(expiry_router)
+    app.include_router(renewal_router)
 
     return app
 
