@@ -104,6 +104,16 @@ def register_confirmed(
         status=new_doc.status,
         archived_count=archived_count,
     )
+
+    # 만료알림 + 갱신업무 자동 생성. 순환 import 방지를 위해 지연 import.
+    # 새 row 가 is_latest=False (demoted) 면 알림/업무 생성을 건너뛴다.
+    if new_doc.is_latest:
+        from app.services import expiry_service, renewal_service
+
+        expiry_service.generate_alerts_for(session, new_doc)
+        renewal_service.generate_for(session, new_doc)
+        session.commit()
+
     return new_doc
 
 
@@ -132,6 +142,9 @@ def _archive_old_versions(
     has_newer_existing = False
     now = datetime.now(tz=timezone.utc)
 
+    # 지연 import: archive 발생 시 기존 row 의 open renewal_tasks 를 자동 완료.
+    from app.services import renewal_service
+
     for old in existing:
         if _is_newer_than(new_doc, old):
             old.is_latest = False
@@ -144,6 +157,9 @@ def _archive_old_versions(
                 replaced_by=new_doc.id,
                 old_issue=str(old.issue_date),
                 old_expiry=str(old.expiry_date),
+            )
+            renewal_service.complete_for_replacement(
+                session, archived_doc=old, new_doc=new_doc
             )
         else:
             has_newer_existing = True

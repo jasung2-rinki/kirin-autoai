@@ -2,12 +2,18 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
+from typing import TYPE_CHECKING
+
 from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import expression
 
 from app.db.base import Base
 from app.db.models._mixins import TimestampMixin
+
+if TYPE_CHECKING:
+    from app.db.models.company import Company
+    from app.db.models.document_type import DocumentType
 
 
 # 인증·서류 상태 (설계서 10장)
@@ -57,6 +63,10 @@ class CertificationDocument(Base, TimestampMixin):
         Boolean, nullable=False, default=True, server_default=expression.true(), index=True
     )
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    # 관계 — JOIN 없이도 expiry/renewal 서비스가 doc_type 메타데이터에 접근할 수 있게.
+    company: Mapped["Company"] = relationship(lazy="joined")
+    document_type: Mapped["DocumentType"] = relationship(lazy="joined")
 
     __table_args__ = (
         # 최신본 조회 가속 — 같은 회사+문서종류+품목 의 active 문서 검색에 사용.
