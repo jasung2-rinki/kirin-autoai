@@ -15,7 +15,8 @@ dependencies = [
   "pdfplumber>=0.11",
   "pypdf>=4.3",
   "pytesseract>=0.3.10",
-  "pdf2image>=1.17",
+  # pdf2image 대신 PyMuPDF 사용 (Poppler 외부 바이너리 의존성 제거).
+  "pymupdf>=1.24",
   "Pillow>=10.4",
   # LLM providers
   "anthropic>=0.40",

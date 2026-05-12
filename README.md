@@ -39,7 +39,7 @@ cert-expiry-system/
 |---|---|---|
 | Backend | Python + FastAPI | OCR/PDF 생태계 (pdfplumber, pytesseract, pdf2image), 한국어 처리 레퍼런스, pydantic 으로 LLM 구조화 출력 강제 |
 | DB | SQLAlchemy 2.x + Alembic | dialect-agnostic JSON 으로 SQLite (MVP) ↔ PostgreSQL (운영) 호환 |
-| OCR | PDF 텍스트 추출 + Tesseract fallback | 비용 0, 한국어 가능. Provider 추상화로 2차 확장에서 Google/Azure 교체 가능 |
+| OCR | PDF 텍스트 추출 + Tesseract fallback | 비용 0, 한국어 가능. PDF 렌더링은 PyMuPDF — **Poppler 불필요** (pip 만으로 동작). Provider 추상화로 2차 확장에서 Google/Azure 교체 가능 |
 | LLM | **Anthropic Claude (기본)** + OpenAI 옵션 | 한국어 공문서 추출 안정성 우선. 둘 다 tool use 강제로 schema-conforming JSON 보장 |
 | Frontend | 정적 HTML + Vanilla JS | 1차 MVP 5 화면 가벼움. 공통 fetch/에러 처리는 `static/api.js` 단일 모듈에 분리해 React 교체 시 1 파일만 갈아끼움 |
 | 비동기 | FastAPI BackgroundTasks | OCR/LLM 백그라운드. 3차 확장에서 Celery 전환 가능 (`run_extraction_pipeline.delay(id)`) |
@@ -61,6 +61,10 @@ start.bat
 - 접속 URL: **http://127.0.0.1:8000/** (start.bat 이 3초 후 자동으로 연다)
 - 서버 종료: start.bat 콘솔창에서 **Ctrl+C**
 - 다시 띄우려면 `start.bat` 만 실행 (setup 은 의존성 변경 시에만 재실행)
+
+> 이전에 한 번 setup 을 돌렸던 환경이면, 의존성이 바뀐 뒤 (예: pdf2image → PyMuPDF 전환)
+> 에는 `setup.bat` 을 다시 한 번 실행해 새 패키지를 설치하라. 이전 패키지 정리가 필요하면
+> 가상환경 안에서 `pip uninstall -y pdf2image` 도 권장.
 
 `setup.bat` 직후, `LLM_PROVIDER=anthropic` (기본) 으로 동작하려면 `backend\.env` 의
 `ANTHROPIC_API_KEY` 를 채워야 한다. 키 없이 동작만 확인하려면 `.env` 의 `LLM_PROVIDER`
